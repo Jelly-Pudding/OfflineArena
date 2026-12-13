@@ -247,18 +247,17 @@ public class MobSpawnManager {
         name(z, "The Marauder", NamedTextColor.YELLOW, true);
         setHealth(z, 45.0);
         setSpeed(z, 0.30);
-        setDamage(z, 8.0);
+        setDamage(z, 7.0);
 
         EntityEquipment eq = z.getEquipment();
         eq.setHelmet(enchantedItem(Material.IRON_HELMET,         "protection", 2));
         eq.setChestplate(enchantedItem(Material.IRON_CHESTPLATE, "protection", 2));
         eq.setLeggings(enchantedItem(Material.IRON_LEGGINGS,     "protection", 2));
         eq.setBoots(enchantedItem(Material.IRON_BOOTS,           "protection", 2));
-        eq.setItemInMainHand(enchantedItem(Material.DIAMOND_SWORD, "sharpness", 3));
+        eq.setItemInMainHand(enchantedItem(Material.DIAMOND_SWORD, "sharpness", 2));
         noDrops(eq);
 
         addEffect(z, PotionEffectType.STRENGTH, 0);
-        addEffect(z, PotionEffectType.RESISTANCE, 0);
         return z;
     }
 
@@ -269,7 +268,7 @@ public class MobSpawnManager {
         setSpeed(s, 0.30);
 
         ItemStack bow = new ItemStack(Material.BOW);
-        bow.addUnsafeEnchantment(ench("power"), 3);
+        bow.addUnsafeEnchantment(ench("power"), 2);
         bow.addUnsafeEnchantment(ench("punch"), 1);
         bow.addUnsafeEnchantment(ench("infinity"), 1);
 
@@ -287,15 +286,15 @@ public class MobSpawnManager {
         Zombie z = summon(loc, EntityType.ZOMBIE);
         name(z, "The Hunter", NamedTextColor.YELLOW, true);
         setHealth(z, 40.0);
-        setSpeed(z, 0.42);
-        setDamage(z, 7.0);
+        setSpeed(z, 0.38);
+        setDamage(z, 6.5);
 
         EntityEquipment eq = z.getEquipment();
         eq.setHelmet(new ItemStack(Material.IRON_HELMET));
         eq.setItemInMainHand(enchantedItem(Material.IRON_SWORD, "sharpness", 2));
         noDrops(eq);
 
-        addEffect(z, PotionEffectType.SPEED, 1);
+        addEffect(z, PotionEffectType.SPEED, 0);
         return z;
     }
 
@@ -306,7 +305,7 @@ public class MobSpawnManager {
         setSpeed(p, 0.32);
 
         ItemStack crossbow = new ItemStack(Material.CROSSBOW);
-        crossbow.addUnsafeEnchantment(ench("quick_charge"), 3);
+        crossbow.addUnsafeEnchantment(ench("quick_charge"), 2);
         crossbow.addUnsafeEnchantment(ench("piercing"), 2);
 
         EntityEquipment eq = p.getEquipment();
@@ -321,7 +320,7 @@ public class MobSpawnManager {
     private Blaze spawnIncendiary(Location loc) {
         Blaze b = summon(loc.clone().add(0, 2, 0), EntityType.BLAZE);
         name(b, "The Incendiary", NamedTextColor.YELLOW, true);
-        setHealth(b, 45.0);
+        setHealth(b, 40.0);
         setSpeed(b, 0.28);
         addEffect(b, PotionEffectType.FIRE_RESISTANCE, 0);
         addEffect(b, PotionEffectType.STRENGTH, 0);
@@ -335,19 +334,19 @@ public class MobSpawnManager {
     private WitherSkeleton spawnDefiler(Location loc) {
         WitherSkeleton ws = summon(loc, EntityType.WITHER_SKELETON);
         name(ws, "The Defiler", NamedTextColor.GOLD, true);
-        setHealth(ws, 65.0);
+        setHealth(ws, 60.0);
         setSpeed(ws, 0.30);
-        setDamage(ws, 11.0);
+        setDamage(ws, 10.0);
 
-        ItemStack sword = new ItemStack(Material.NETHERITE_SWORD);
-        sword.addUnsafeEnchantment(ench("sharpness"), 4);
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        sword.addUnsafeEnchantment(ench("sharpness"), 3);
         sword.addUnsafeEnchantment(ench("fire_aspect"), 2);
 
         EntityEquipment eq = ws.getEquipment();
-        eq.setHelmet(enchantedItem(Material.DIAMOND_HELMET,         "protection", 3));
-        eq.setChestplate(enchantedItem(Material.DIAMOND_CHESTPLATE, "protection", 3));
-        eq.setLeggings(enchantedItem(Material.DIAMOND_LEGGINGS,     "protection", 3));
-        eq.setBoots(enchantedItem(Material.DIAMOND_BOOTS,           "protection", 3));
+        eq.setHelmet(enchantedItem(Material.DIAMOND_HELMET,         "protection", 2));
+        eq.setChestplate(enchantedItem(Material.DIAMOND_CHESTPLATE, "protection", 2));
+        eq.setLeggings(enchantedItem(Material.DIAMOND_LEGGINGS,     "protection", 2));
+        eq.setBoots(enchantedItem(Material.DIAMOND_BOOTS,           "protection", 2));
         eq.setItemInMainHand(sword);
         noDrops(eq);
 
@@ -363,7 +362,7 @@ public class MobSpawnManager {
         setHealth(w, 55.0);
         setSpeed(w, 0.30);
 
-        addEffect(w, PotionEffectType.RESISTANCE, 1);
+        addEffect(w, PotionEffectType.RESISTANCE, 0);
         addEffect(w, PotionEffectType.REGENERATION, 0);
         addEffect(w, PotionEffectType.SPEED, 0);
         return w;
@@ -372,12 +371,12 @@ public class MobSpawnManager {
     private Vindicator spawnReaper(Location loc) {
         Vindicator v = summon(loc, EntityType.VINDICATOR);
         name(v, "The Reaper", NamedTextColor.GOLD, true);
-        setHealth(v, 58.0);
+        setHealth(v, 55.0);
         setSpeed(v, 0.34);
-        setDamage(v, 12.0);
+        setDamage(v, 10.0);
 
         ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
-        axe.addUnsafeEnchantment(ench("sharpness"), 4);
+        axe.addUnsafeEnchantment(ench("sharpness"), 3);
 
         EntityEquipment eq = v.getEquipment();
         eq.setHelmet(new ItemStack(Material.DIAMOND_HELMET));
@@ -394,7 +393,7 @@ public class MobSpawnManager {
         Vex v = summon(loc.clone().add(0, 4, 0), EntityType.VEX);
         name(v, "The Wraith", NamedTextColor.GOLD, true);
         setHealth(v, 30.0);
-        setDamage(v, 9.0);
+        setDamage(v, 8.0);
         v.setCharging(true);
 
         EntityEquipment eq = v.getEquipment();
@@ -421,27 +420,27 @@ public class MobSpawnManager {
     private Zombie spawnWarlord(Location loc) {
         Zombie z = summon(loc, EntityType.ZOMBIE);
         name(z, "The Warlord", NamedTextColor.DARK_RED, true);
-        setHealth(z, 80.0);
+        setHealth(z, 70.0);
         setSpeed(z, 0.30);
-        setDamage(z, 14.0);
-        setAttribute(z, Attribute.ARMOR, 10.0);
-        setAttribute(z, Attribute.ARMOR_TOUGHNESS, 4.0);
+        setDamage(z, 12.0);
+        setAttribute(z, Attribute.ARMOR, 6.0);
+        setAttribute(z, Attribute.ARMOR_TOUGHNESS, 2.0);
 
-        ItemStack sword = new ItemStack(Material.NETHERITE_SWORD);
-        sword.addUnsafeEnchantment(ench("sharpness"), 5);
+        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+        sword.addUnsafeEnchantment(ench("sharpness"), 4);
         sword.addUnsafeEnchantment(ench("fire_aspect"), 2);
 
         EntityEquipment eq = z.getEquipment();
-        eq.setHelmet(enchantedItem(Material.NETHERITE_HELMET,         "protection", 4));
-        eq.setChestplate(enchantedItem(Material.NETHERITE_CHESTPLATE, "protection", 4));
-        eq.setLeggings(enchantedItem(Material.NETHERITE_LEGGINGS,     "protection", 4));
-        eq.setBoots(enchantedItem(Material.NETHERITE_BOOTS,           "protection", 4));
+        eq.setHelmet(enchantedItem(Material.DIAMOND_HELMET,         "protection", 3));
+        eq.setChestplate(enchantedItem(Material.DIAMOND_CHESTPLATE, "protection", 3));
+        eq.setLeggings(enchantedItem(Material.DIAMOND_LEGGINGS,     "protection", 3));
+        eq.setBoots(enchantedItem(Material.DIAMOND_BOOTS,           "protection", 3));
         eq.setItemInMainHand(sword);
         noDrops(eq);
 
-        addEffect(z, PotionEffectType.REGENERATION, 1);
-        addEffect(z, PotionEffectType.STRENGTH, 1);
-        addEffect(z, PotionEffectType.RESISTANCE, 1);
+        addEffect(z, PotionEffectType.REGENERATION, 0);
+        addEffect(z, PotionEffectType.STRENGTH, 0);
+        addEffect(z, PotionEffectType.RESISTANCE, 0);
 
         loc.getWorld().strikeLightningEffect(loc);
         return z;
@@ -451,19 +450,19 @@ public class MobSpawnManager {
         Vindicator v = summon(loc, EntityType.VINDICATOR);
         name(v, "The Psychopath", NamedTextColor.DARK_RED, true);
         setHealth(v, 60.0);
-        setSpeed(v, 0.48);
-        setDamage(v, 13.0);
+        setSpeed(v, 0.42);
+        setDamage(v, 11.0);
 
-        ItemStack axe = new ItemStack(Material.NETHERITE_AXE);
-        axe.addUnsafeEnchantment(ench("sharpness"), 5);
+        ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
+        axe.addUnsafeEnchantment(ench("sharpness"), 4);
 
         EntityEquipment eq = v.getEquipment();
         eq.setItemInMainHand(axe);
         noDrops(eq);
 
-        addEffect(v, PotionEffectType.SPEED, 2);
+        addEffect(v, PotionEffectType.SPEED, 1);
         addEffect(v, PotionEffectType.INVISIBILITY, 0);
-        addEffect(v, PotionEffectType.STRENGTH, 1);
+        addEffect(v, PotionEffectType.STRENGTH, 0);
 
         loc.getWorld().strikeLightningEffect(loc);
         return v;
@@ -472,7 +471,7 @@ public class MobSpawnManager {
     private Wither spawnVoid(Location loc) {
         Wither w = summon(loc, EntityType.WITHER);
         name(w, "The Void", NamedTextColor.DARK_PURPLE, true);
-        setHealth(w, 350.0);
+        setHealth(w, 300.0);
 
         loc.getWorld().strikeLightningEffect(loc);
         loc.getWorld().strikeLightningEffect(loc.clone().add(2, 0, 0));

@@ -11,203 +11,170 @@ import org.bukkit.entity.Player;
 
 public class ParticleManager {
 
-    private static final double MAX_BORDER_DIST = 256.0;
-    private static final double SOUND_DIST      = 30.0;
-    private static final double SPREAD          = 0.3;
+    // Clients do not render these particles any further away
+    private static final double VIEW_DIST    = 32.0;
+    private static final double VIEW_DIST_SQ = VIEW_DIST * VIEW_DIST;
+    private static final double SOUND_DIST   = 30.0;
+    private static final double SPREAD       = 0.3;
 
-    private static final int    RING_ANGLE_STEP = 2;
-    private static final int    RING_COUNT      = 360 / RING_ANGLE_STEP;
-    private static final double[] RING_COS      = new double[RING_COUNT];
-    private static final double[] RING_SIN      = new double[RING_COUNT];
+    private static final double RING_SPACING    = 4.0;
+    private static final double RING_Y_STEP     = 3.0;
+    private static final int    MAX_RING_POINTS = 200;
 
-    private static final double[] Y_OFFSETS = {
-        -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -3,
-          0,   3,   6,   9,  12,  15,  18,  21,  24, 27, 30, 33, 36
-    };
+    private static final double PILLAR_SPACING = 24.0;
+    private static final int    MIN_PILLARS    = 3;
+    private static final int    MAX_PILLARS    = 12;
+    private static final double PILLAR_Y_STEP  = 3.0;
 
-    private static final int    PILLAR_ANGLE_STEP = 30;
-    private static final int    PILLAR_COUNT      = 360 / PILLAR_ANGLE_STEP;
-    private static final double[] PILLAR_COS      = new double[PILLAR_COUNT];
-    private static final double[] PILLAR_SIN      = new double[PILLAR_COUNT];
+    private static final double[] CAP_RADII   = { 5, 10, 16, 24 };
+    private static final double   CAP_SPACING = 2.0;
 
-    private static final double PILLAR_Y_START = -30;
-    private static final double PILLAR_Y_END   =  70;
-    private static final double PILLAR_Y_STEP  =   3;
+    private static final int FLAME_EVERY      = 4;
+    private static final int SOUL_FLAME_EVERY = 5;
 
-    // ── Cap rings — drawn centered on the player's XZ at heightMin/heightMax ─
-    // Each radius produces a ring directly above/below the player, so the ceiling
-    // and floor are visible from anywhere inside the zone regardless of XZ position.
-    private static final double[] CAP_RADII    = { 5, 10, 16, 24 };
-    private static final double   CAP_VERT_DIST = 60.0;
-
-    // ── Cached dust options ───────────────────────────────────────────────────
     private static final Particle.DustOptions DUST_AWAKENING    = new Particle.DustOptions(Color.fromRGB(0,   220, 200), 1.5f);
     private static final Particle.DustOptions DUST_INTENSIFYING = new Particle.DustOptions(Color.fromRGB(255, 210,   0), 2.0f);
     private static final Particle.DustOptions DUST_CRITICAL     = new Particle.DustOptions(Color.fromRGB(255,  90,   0), 2.5f);
     private static final Particle.DustOptions DUST_COLLAPSE     = new Particle.DustOptions(Color.fromRGB(255,   0,   0), 3.0f);
 
-    static {
-        for (int i = 0; i < RING_COUNT; i++) {
-            double r = Math.toRadians(i * RING_ANGLE_STEP);
-            RING_COS[i] = Math.cos(r);
-            RING_SIN[i] = Math.sin(r);
-        }
-        for (int i = 0; i < PILLAR_COUNT; i++) {
-            double r = Math.toRadians(i * PILLAR_ANGLE_STEP);
-            PILLAR_COS[i] = Math.cos(r);
-            PILLAR_SIN[i] = Math.sin(r);
+    private record Border(double cx, double cz, double radius, double heightMin, double heightMax,
+                          Particle.DustOptions dust, boolean flame, boolean soulFlame) {}
+
+    private record Viewer(Player player, double x, double y, double eyeY, double z) {
+
+        boolean sees(double px, double py, double pz) {
+            double dx = px - x, dy = py - eyeY, dz = pz - z;
+            return dx * dx + dy * dy + dz * dz <= VIEW_DIST_SQ;
         }
     }
-
-    public ParticleManager() {}
 
     public void drawZoneBorder(DeadZone zone) {
-        double radius    = zone.getCurrentRadius();
-        World  world     = zone.getCenter().getWorld();
+        double radius = zone.getCurrentRadius();
+        Location center = zone.getCenter();
+        World world = center.getWorld();
         if (world == null || radius <= 0) return;
 
-        double    cx        = zone.getCenter().getX();
-        double    cz        = zone.getCenter().getZ();
-        double    heightMin = zone.getHeightMin();
-        double    heightMax = zone.getHeightMax();
-        ZonePhase phase     = zone.getCurrentPhase();
-        Particle.DustOptions dust = dustFor(phase);
+        ZonePhase phase = zone.getCurrentPhase();
+        Border border = new Border(center.getX(), center.getZ(), radius, zone.getHeightMin(), zone.getHeightMax(),
+                dustFor(phase), phase == ZonePhase.CRITICAL || phase == ZonePhase.COLLAPSE, phase == ZonePhase.COLLAPSE);
+        Location loc = new Location(world, 0, 0, 0);
 
         for (Player player : world.getPlayers()) {
-            Location playerLoc = player.getLocation();
-            double dx   = playerLoc.getX() - cx;
-            double dz   = playerLoc.getZ() - cz;
+            Location at = player.getLocation();
+            double dx = at.getX() - border.cx();
+            double dz = at.getZ() - border.cz();
             double dist = Math.sqrt(dx * dx + dz * dz);
+            double wallDist = Math.abs(dist - radius);
+            if (dist > radius && wallDist > VIEW_DIST) continue;
 
-            boolean insideZone  = dist <= radius;
-            boolean nearBorder  = Math.abs(dist - radius) <= MAX_BORDER_DIST;
-
-            // Nothing to render for players far outside the zone
-            if (!insideZone && !nearBorder) continue;
-
-            double eyeY    = playerLoc.getY() + player.getEyeHeight();
-            double playerY = playerLoc.getY();
-
-            // Wall rings and pillars only for players near the border
-            if (nearBorder) {
-                drawRings(player, world, cx, cz, radius, eyeY, heightMin, heightMax, dust, phase);
-                drawPillars(player, world, cx, cz, radius, eyeY, heightMin, heightMax, dust, phase);
-            }
-
-            // Cap rings for all players inside the zone — drawn at the player's XZ position
-            drawCapRings(player, world, cx, cz, radius,
-                         playerLoc.getX(), playerLoc.getZ(), playerY,
-                         heightMin, heightMax, dust, phase);
-
-            if (nearBorder) {
-                double borderDist = Math.abs(dist - radius);
-                if (borderDist < SOUND_DIST) {
-                    float closeness = (float) (1.0 - borderDist / SOUND_DIST);
-                    playProximitySound(player, playerLoc, phase, closeness);
+            Viewer viewer = new Viewer(player, at.getX(), at.getY(), at.getY() + player.getEyeHeight(), at.getZ());
+            if (wallDist <= VIEW_DIST) {
+                drawRings(viewer, border, loc, dist, Math.atan2(dz, dx));
+                drawPillars(viewer, border, loc);
+                if (wallDist < SOUND_DIST) {
+                    playProximitySound(player, at, phase, (float) (1.0 - wallDist / SOUND_DIST));
                 }
             }
+            drawCapRings(viewer, border, loc);
         }
     }
 
-    /** Horizontal rings drawn at eye-relative Y offsets, plus anchors at the zone height boundaries. */
-    private static void drawRings(Player player, World world,
-                                   double cx, double cz, double radius, double eyeY,
-                                   double heightMin, double heightMax,
-                                   Particle.DustOptions dust, ZonePhase phase) {
-        boolean flame     = phase == ZonePhase.CRITICAL || phase == ZonePhase.COLLAPSE;
-        boolean soulFlame = phase == ZonePhase.COLLAPSE;
-        Location loc = new Location(world, 0, 0, 0);
+    // Covers only the stretch of wall the viewer can see. The point count is capped which keeps a small zone from flooding the client.
+    private static void drawRings(Viewer viewer, Border border, Location loc, double dist, double bearing) {
+        double low  = Math.max(border.heightMin(), viewer.eyeY() - VIEW_DIST);
+        double high = Math.min(border.heightMax(), viewer.eyeY() + VIEW_DIST);
+        if (low > high) return;
 
-        for (double yOff : Y_OFFSETS) {
-            double y = eyeY + yOff;
-            if (y < heightMin || y > heightMax) continue;
-            drawRingAt(player, loc, cx, cz, radius, y, dust, flame, soulFlame);
+        double halfAngle = visibleHalfAngle(dist, border.radius());
+        double arc = 2 * halfAngle * border.radius();
+        int rings = (int) ((high - low) / RING_Y_STEP) + 1;
+        double spacing = Math.max(RING_SPACING, arc * rings / MAX_RING_POINTS);
+        int points = Math.max(1, (int) (arc / spacing));
+        double step = 2 * halfAngle / points;
+        double start = bearing - halfAngle + step / 2;
+
+        double first = viewer.eyeY() - Math.floor((viewer.eyeY() - low) / RING_Y_STEP) * RING_Y_STEP;
+        for (double y = first; y <= high; y += RING_Y_STEP) {
+            drawRing(viewer, border, loc, y, start, step, points);
         }
-
-        // Boundary anchors — always show rings at floor and ceiling so the full wall extent is visible
-        for (double y : new double[]{ heightMin, heightMin + 3, heightMax - 3, heightMax }) {
-            drawRingAt(player, loc, cx, cz, radius, y, dust, flame, soulFlame);
+        for (double y : new double[]{ border.heightMin(), border.heightMin() + 3, border.heightMax() - 3, border.heightMax() }) {
+            if (Math.abs(y - viewer.eyeY()) <= VIEW_DIST) drawRing(viewer, border, loc, y, start, step, points);
         }
     }
 
-    private static void drawRingAt(Player player, Location loc,
-                                    double cx, double cz, double radius, double y,
-                                    Particle.DustOptions dust, boolean flame, boolean soulFlame) {
+    private static void drawRing(Viewer viewer, Border border, Location loc,
+                                 double y, double start, double step, int points) {
         loc.setY(y);
-        for (int i = 0; i < RING_COUNT; i++) {
-            loc.setX(cx + radius * RING_COS[i]);
-            loc.setZ(cz + radius * RING_SIN[i]);
-            player.spawnParticle(Particle.DUST, loc, 3, SPREAD, SPREAD, SPREAD, 0, dust);
-            int deg = i * RING_ANGLE_STEP;
-            if (flame     && deg % 8  == 0) player.spawnParticle(Particle.FLAME,          loc, 1, SPREAD, SPREAD, SPREAD, 0.01);
-            if (soulFlame && deg % 10 == 0) player.spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, SPREAD, SPREAD, SPREAD, 0.01);
+        for (int i = 0; i < points; i++) {
+            double angle = start + i * step;
+            double x = border.cx() + border.radius() * Math.cos(angle);
+            double z = border.cz() + border.radius() * Math.sin(angle);
+            if (!viewer.sees(x, y, z)) continue;
+            loc.setX(x);
+            loc.setZ(z);
+            viewer.player().spawnParticle(Particle.DUST, loc, 3, SPREAD, SPREAD, SPREAD, 0, border.dust());
+            spawnFlames(viewer.player(), border, loc, i, SPREAD, SPREAD);
         }
     }
 
-    /** Vertical beacon pillars at 12 evenly-spaced angles, Y clamped to [heightMin, heightMax]. */
-    private static void drawPillars(Player player, World world,
-                                     double cx, double cz, double radius, double eyeY,
-                                     double heightMin, double heightMax,
-                                     Particle.DustOptions dust, ZonePhase phase) {
-        boolean flame     = phase == ZonePhase.CRITICAL || phase == ZonePhase.COLLAPSE;
-        boolean soulFlame = phase == ZonePhase.COLLAPSE;
-        Location loc = new Location(world, 0, 0, 0);
+    // Half the angle of the wall arc within view as seen from the zone center
+    private static double visibleHalfAngle(double dist, double radius) {
+        if (dist < 1.0E-6) return Math.PI;
+        double cos = (dist * dist + radius * radius - VIEW_DIST_SQ) / (2 * dist * radius);
+        return cos <= -1 ? Math.PI : Math.acos(Math.min(1, cos));
+    }
 
-        for (int i = 0; i < PILLAR_COUNT; i++) {
-            loc.setX(cx + radius * PILLAR_COS[i]);
-            loc.setZ(cz + radius * PILLAR_SIN[i]);
-            for (double yOff = PILLAR_Y_START; yOff <= PILLAR_Y_END; yOff += PILLAR_Y_STEP) {
-                double y = eyeY + yOff;
-                if (y < heightMin || y > heightMax) continue;
+    private static void drawPillars(Viewer viewer, Border border, Location loc) {
+        double circumference = 2 * Math.PI * border.radius();
+        int pillars = Math.clamp((int) (circumference / PILLAR_SPACING), MIN_PILLARS, MAX_PILLARS);
+        double low  = Math.max(border.heightMin(), viewer.eyeY() - VIEW_DIST);
+        double high = Math.min(border.heightMax(), viewer.eyeY() + VIEW_DIST);
+
+        for (int i = 0; i < pillars; i++) {
+            double angle = 2 * Math.PI * i / pillars;
+            double x = border.cx() + border.radius() * Math.cos(angle);
+            double z = border.cz() + border.radius() * Math.sin(angle);
+            loc.setX(x);
+            loc.setZ(z);
+            for (double y = low; y <= high; y += PILLAR_Y_STEP) {
+                if (!viewer.sees(x, y, z)) continue;
                 loc.setY(y);
-                player.spawnParticle(Particle.DUST, loc, 1, 0.1, 0.1, 0.1, 0, dust);
-                if (flame)     player.spawnParticle(Particle.FLAME,          loc, 1, 0.05, 0.05, 0.05, 0.005);
-                if (soulFlame) player.spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, 0.05, 0.05, 0.05, 0.005);
+                viewer.player().spawnParticle(Particle.DUST, loc, 1, 0.1, 0.1, 0.1, 0, border.dust());
+                if (border.flame())     viewer.player().spawnParticle(Particle.FLAME,           loc, 1, 0.05, 0.05, 0.05, 0.005);
+                if (border.soulFlame()) viewer.player().spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, 0.05, 0.05, 0.05, 0.005);
             }
         }
     }
 
-    /**
-     * Draws concentric rings centered on the player's XZ position at heightMin and heightMax.
-     * This makes the ceiling/floor visible from anywhere inside the zone — particles appear
-     * directly above and below the player regardless of how far they are from the wall.
-     * Only rendered when the player is within CAP_VERT_DIST blocks of each boundary.
-     */
-    private static void drawCapRings(Player player, World world,
-                                      double cx, double cz, double radius,
-                                      double playerX, double playerZ, double playerY,
-                                      double heightMin, double heightMax,
-                                      Particle.DustOptions dust, ZonePhase phase) {
-        boolean showFloor   = playerY < heightMin + CAP_VERT_DIST;
-        boolean showCeiling = playerY > heightMax - CAP_VERT_DIST;
-        if (!showFloor && !showCeiling) return;
-
-        boolean flame     = phase == ZonePhase.CRITICAL || phase == ZonePhase.COLLAPSE;
-        boolean soulFlame = phase == ZonePhase.COLLAPSE;
-        Location loc = new Location(world, 0, 0, 0);
-
-        for (double capR : CAP_RADII) {
-            for (int i = 0; i < RING_COUNT; i++) {
-                double rx = playerX + capR * RING_COS[i];
-                double rz = playerZ + capR * RING_SIN[i];
-                // clip to zone's horizontal boundary
-                double ddx = rx - cx, ddz = rz - cz;
-                if (ddx * ddx + ddz * ddz > radius * radius) continue;
-
-                int deg = i * RING_ANGLE_STEP;
-                if (showFloor) {
-                    loc.setX(rx); loc.setY(heightMin); loc.setZ(rz);
-                    player.spawnParticle(Particle.DUST, loc, 2, 0.1, 0.05, 0.1, 0, dust);
-                    if (flame     && deg % 8  == 0) player.spawnParticle(Particle.FLAME,          loc, 1, 0.1, 0.02, 0.1, 0.01);
-                    if (soulFlame && deg % 10 == 0) player.spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, 0.1, 0.02, 0.1, 0.01);
-                }
-                if (showCeiling) {
-                    loc.setX(rx); loc.setY(heightMax); loc.setZ(rz);
-                    player.spawnParticle(Particle.DUST, loc, 2, 0.1, 0.05, 0.1, 0, dust);
-                    if (flame     && deg % 8  == 0) player.spawnParticle(Particle.FLAME,          loc, 1, 0.1, 0.02, 0.1, 0.01);
-                    if (soulFlame && deg % 10 == 0) player.spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, 0.1, 0.02, 0.1, 0.01);
+    // Rings around the viewer on the floor and ceiling of the zone
+    private static void drawCapRings(Viewer viewer, Border border, Location loc) {
+        for (double y : new double[]{ border.heightMin(), border.heightMax() }) {
+            double vertical = y - viewer.eyeY();
+            for (double capRadius : CAP_RADII) {
+                if (capRadius * capRadius + vertical * vertical > VIEW_DIST_SQ) continue;
+                int points = (int) (2 * Math.PI * capRadius / CAP_SPACING);
+                loc.setY(y);
+                for (int i = 0; i < points; i++) {
+                    double angle = 2 * Math.PI * i / points;
+                    double x = viewer.x() + capRadius * Math.cos(angle);
+                    double z = viewer.z() + capRadius * Math.sin(angle);
+                    double dx = x - border.cx(), dz = z - border.cz();
+                    if (dx * dx + dz * dz > border.radius() * border.radius()) continue;
+                    loc.setX(x);
+                    loc.setZ(z);
+                    viewer.player().spawnParticle(Particle.DUST, loc, 2, 0.1, 0.05, 0.1, 0, border.dust());
+                    spawnFlames(viewer.player(), border, loc, i, 0.1, 0.02);
                 }
             }
+        }
+    }
+
+    private static void spawnFlames(Player player, Border border, Location loc, int index, double spread, double spreadY) {
+        if (border.flame() && index % FLAME_EVERY == 0) {
+            player.spawnParticle(Particle.FLAME, loc, 1, spread, spreadY, spread, 0.01);
+        }
+        if (border.soulFlame() && index % SOUL_FLAME_EVERY == 0) {
+            player.spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 1, spread, spreadY, spread, 0.01);
         }
     }
 
