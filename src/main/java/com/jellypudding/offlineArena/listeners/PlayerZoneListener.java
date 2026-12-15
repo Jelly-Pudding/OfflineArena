@@ -2,6 +2,7 @@ package com.jellypudding.offlineArena.listeners;
 
 import com.jellypudding.offlineArena.OfflineArena;
 import com.jellypudding.offlineArena.zone.DeadZone;
+import com.jellypudding.velocityGuard.api.PlayerGroundedEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -16,9 +17,16 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 public class PlayerZoneListener implements Listener {
 
+    private static final long FLIGHT_WARNING_MS = 30_000L;
+
     private final OfflineArena plugin;
+    private final Map<UUID, Long> lastFlightWarning = new HashMap<>();
 
     public PlayerZoneListener(OfflineArena plugin) {
         this.plugin = plugin;
@@ -50,6 +58,7 @@ public class PlayerZoneListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
+        lastFlightWarning.remove(p.getUniqueId());
         DeadZone zone = plugin.getZoneManager().getActiveZone();
         if (zone != null) {
             zone.removePlayer(p.getUniqueId());
@@ -73,6 +82,20 @@ public class PlayerZoneListener implements Listener {
                 notifyLeave(event.getPlayer());
             }
         }, 1L);
+    }
+
+    // A player who keeps taking off is put down about once a second.
+    @EventHandler
+    public void onPlayerGrounded(PlayerGroundedEvent event) {
+        Player player = event.getPlayer();
+        DeadZone zone = plugin.getZoneManager().getActiveZone();
+        if (zone == null || !zone.getPlayersInZone().contains(player.getUniqueId())) return;
+
+        long now = System.currentTimeMillis();
+        Long last = lastFlightWarning.get(player.getUniqueId());
+        if (last != null && now - last < FLIGHT_WARNING_MS) return;
+        lastFlightWarning.put(player.getUniqueId(), now);
+        player.sendMessage(Component.text("You cannot fly in the Dead Zone.", NamedTextColor.RED));
     }
 
     private void checkZoneTransition(Player player, org.bukkit.Location to) {
