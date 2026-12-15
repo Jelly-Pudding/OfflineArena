@@ -2,6 +2,7 @@ package com.jellypudding.offlineArena.managers;
 
 import com.jellypudding.offlineArena.OfflineArena;
 import com.jellypudding.offlineArena.zone.DeadZone;
+import com.jellypudding.offlineArena.zone.LoadedArea;
 import com.jellypudding.offlineArena.zone.ZonePhase;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -9,7 +10,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
-import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -23,6 +23,10 @@ import java.time.Duration;
 import java.util.Random;
 
 public class ZoneManager {
+
+    // A new fire updates the blocks beside it.
+    private static final int   FIRE_REACH  = 1;
+    private static final float ALARM_POWER = 2.5f;
 
     private final OfflineArena plugin;
     private DeadZone activeZone;
@@ -236,7 +240,7 @@ public class ZoneManager {
         });
 
         for (int i = 0; i < fireCount; i++) {
-            Location loc = randomSurfaceInZone(0.75);
+            Location loc = randomSurfaceInZone(0.75, FIRE_REACH);
             if (loc == null) continue;
             Block surface = loc.getBlock();
             Block above   = surface.getRelative(0, 1, 0);
@@ -260,9 +264,9 @@ public class ZoneManager {
             default       -> 0.0;
         };
         for (int i = 0; i < explosions; i++) {
-            Location loc = randomSurfaceInZone(0.7);
+            float power = (float) (pwrMin + random.nextDouble() * (pwrMax - pwrMin));
+            Location loc = randomSurfaceInZone(0.7, blastReach(power));
             if (loc != null) {
-                float power = (float) (pwrMin + random.nextDouble() * (pwrMax - pwrMin));
                 world.createExplosion(loc, power, true, true);
                 if (lightningChance > 0 && random.nextDouble() < lightningChance) {
                     world.strikeLightning(loc);
@@ -305,14 +309,14 @@ public class ZoneManager {
             if (p != null) p.playSound(p.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.7f, 0.4f);
         }
 
-        Location explodeLoc = randomSurfaceInZone(0.6);
+        Location explodeLoc = randomSurfaceInZone(0.6, blastReach(ALARM_POWER));
         if (explodeLoc != null) {
-            world.createExplosion(explodeLoc, 2.5f, true, true);
+            world.createExplosion(explodeLoc, ALARM_POWER, true, true);
         }
 
         int fires = 3 + random.nextInt(3);
         for (int i = 0; i < fires; i++) {
-            Location loc = randomSurfaceInZone(0.8);
+            Location loc = randomSurfaceInZone(0.8, FIRE_REACH);
             if (loc == null) continue;
             Block surface = loc.getBlock();
             Block above   = surface.getRelative(0, 1, 0);
@@ -451,6 +455,7 @@ public class ZoneManager {
                 double d   = random.nextDouble() * scatter;
                 float  pwr = (float) (pwrMin + random.nextDouble() * (pwrMax - pwrMin));
                 Location loc = epicentre.clone().add(d * Math.cos(a), 0, d * Math.sin(a));
+                if (!LoadedArea.covers(world, loc.getBlockX(), loc.getBlockZ(), blastReach(pwr))) continue;
                 world.createExplosion(loc, pwr, true, true);
                 if (random.nextDouble() < lightningChance) world.strikeLightning(loc);
             }
@@ -497,7 +502,8 @@ public class ZoneManager {
         return count;
     }
 
-    private Location randomSurfaceInZone(double radiusFraction) {
+    // Null when no player is near enough to have the spot loaded. Fire and blasts nobody sees are left out.
+    private Location randomSurfaceInZone(double radiusFraction, int reach) {
         if (activeZone == null) return null;
         Location center = activeZone.getCenter();
         World    world  = center.getWorld();
@@ -508,8 +514,12 @@ public class ZoneManager {
         double dist  = random.nextDouble() * r;
         double x     = center.getX() + dist * Math.cos(angle);
         double z     = center.getZ() + dist * Math.sin(angle);
-        int    y     = world.getHighestBlockYAt((int) x, (int) z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-        return new Location(world, x, y, z);
+        return LoadedArea.surface(world, x, z, reach);
+    }
+
+    // A blast breaks blocks a little under twice its power away and updates the ones beside them.
+    private static int blastReach(float power) {
+        return (int) Math.ceil(power * 2) + 1;
     }
 
     public void shutdown() {

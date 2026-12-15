@@ -2,6 +2,7 @@ package com.jellypudding.offlineArena.managers;
 
 import com.jellypudding.offlineArena.OfflineArena;
 import com.jellypudding.offlineArena.zone.DeadZone;
+import com.jellypudding.offlineArena.zone.LoadedArea;
 import com.jellypudding.offlineArena.zone.ZonePhase;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -10,7 +11,6 @@ import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.HeightMap;
 import org.bukkit.block.Block;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -47,6 +47,9 @@ public class MobSpawnManager {
     private static final NamespacedKey ZONE_MOB_KEY = new NamespacedKey("offlinearena", "dead_zone_mob");
     private static final NamespacedKey GHOST_MOB_KEY = new NamespacedKey("offlinearena", "ghost_mob");
     private static final NamespacedKey SL_HEART_KEY  = new NamespacedKey("simplelifesteal", "lifesteal_heart");
+
+    // Blocks round a spawn spot that have to be loaded. The lightning of a boss lands two blocks off.
+    private static final int SPAWN_REACH = 2;
 
     private final OfflineArena plugin;
     private final Random    random         = new Random();
@@ -571,12 +574,15 @@ public class MobSpawnManager {
             double dist  = minFrac * radius + Math.sqrt(random.nextDouble()) * range;
             double x     = center.getX() + dist * Math.cos(angle);
             double z     = center.getZ() + dist * Math.sin(angle);
-            int    y     = world.getHighestBlockYAt((int) x, (int) z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+
+            // A spot nobody is near gets no mob. Another try would crowd every mob round the players.
+            Location candidate = LoadedArea.surface(world, x, z, SPAWN_REACH);
+            if (candidate == null) return null;
+            candidate.add(0, 1, 0);
 
             // Respect zone height bounds
-            if (y + 1 < heightMin || y + 1 > heightMax) continue;
+            if (candidate.getY() < heightMin || candidate.getY() > heightMax) continue;
 
-            Location candidate = new Location(world, x, y + 1, z);
             Block feet = candidate.getBlock();
             Block head = feet.getRelative(0, 1, 0);
 
@@ -674,22 +680,7 @@ public class MobSpawnManager {
         Location center = zone.getCenter();
         World world = center.getWorld();
 
-        // Force-load every chunk that was part of the zone
-        if (world != null) {
-            int chunkRadius = (int) Math.ceil(zone.getInitialRadius() / 16.0) + 1;
-            int cx = center.getBlockX() >> 4;
-            int cz = center.getBlockZ() >> 4;
-            for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
-                for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                    int chunkX = cx + dx;
-                    int chunkZ = cz + dz;
-                    if (!world.isChunkLoaded(chunkX, chunkZ)) {
-                        world.loadChunk(chunkX, chunkZ, false);
-                    }
-                }
-            }
-        }
-
+        // A zone mob is never saved. One whose chunk unloaded is already gone.
         for (UUID uuid : allSpawnedMobs) {
             Entity e = plugin.getServer().getEntity(uuid);
             if (e != null && e.isValid()) e.remove();
