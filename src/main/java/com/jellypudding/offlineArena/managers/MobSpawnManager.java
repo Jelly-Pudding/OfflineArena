@@ -586,7 +586,7 @@ public class MobSpawnManager {
             Block feet = candidate.getBlock();
             Block head = feet.getRelative(0, 1, 0);
 
-            // Need two clear blocks so a 2-block-tall mob doesn't suffocate
+            // A mob two blocks tall needs two clear blocks or it suffocates.
             if (!feet.isPassable() || !head.isPassable()) continue;
 
             // Don't spawn in or directly adjacent to lava/water
@@ -688,7 +688,7 @@ public class MobSpawnManager {
         allSpawnedMobs.clear();
         new ArrayList<>(zone.getZoneMobs()).forEach(zone::untrackMob);
 
-        // Vex sweep using initial radius so wandered Vexes are caught.
+        // The Vex sweep uses the initial radius to catch Vexes that wandered.
         if (world != null) {
             double sweep = zone.getInitialRadius() + 32;
             world.getNearbyEntities(center, sweep, sweep, sweep,

@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.jellypudding'
-version = '1.3'
+version = '1.4'
 
 repositories {
     mavenCentral()
@@ -18,10 +18,10 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
-    compileOnly files('libs/SimpleVote-2.9.jar')
-    compileOnly files('libs/BasicDiscordRelay-1.3.3.jar')
-    compileOnly files('libs/VelocityGuard-3.9.jar')
+    compileOnly("io.papermc.paper:paper-api:26.4.1.build.+")
+    compileOnly files('libs/SimpleVote-2.10.jar')
+    compileOnly files('libs/BasicDiscordRelay-1.3.4.jar')
+    compileOnly files('libs/VelocityGuard-3.12.jar')
 }
 
 def targetJavaVersion = 25

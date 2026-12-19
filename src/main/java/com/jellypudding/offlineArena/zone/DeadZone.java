@@ -59,7 +59,7 @@ public class DeadZone {
         return false;
     }
 
-    /** 1.0 = full size, 0.0 = gone. */
+    /** 1.0 = full size and 0.0 = gone. */
     public double getShrinkRatio() {
         return initialRadius > 0 ? currentRadius / initialRadius : 0;
     }

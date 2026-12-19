@@ -32,7 +32,7 @@ public class TokenRewardManager {
         if (!(sv instanceof SimpleVote simpleVote) || !sv.isEnabled()) return;
 
         // Token amount scales inversely with zone size
-        double shrinkRatio = zone.getShrinkRatio();          // 1.0 = full, near 0 = tiny
+        double shrinkRatio = zone.getShrinkRatio();          // 1.0 = full and near 0 = tiny
         int    base        = plugin.getConfigManager().getBaseTokenReward();
         int    max         = plugin.getConfigManager().getMaxTokenReward();
         int    reward      = (int) Math.round(base + (max - base) * (1.0 - shrinkRatio));
